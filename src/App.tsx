@@ -17,6 +17,7 @@ import { t } from './i18n';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
 import ProtectedRoute from './components/ProtectedRoute';
+import ChatAssistant from './components/ChatAssistant';
 
 // Pages
 import Home from './pages/Home';
@@ -138,6 +139,7 @@ function AppRoutes() {
         </main>
         {!isAdminRoute && <Footer />}
         <MessageModalHost />
+        <ChatAssistant />
       </div>
   );
 }

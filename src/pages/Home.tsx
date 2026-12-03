@@ -465,7 +465,7 @@ export default function Home() {
           ) : featuredProducts.length > 0 ? (
             <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 lg:gap-7">
               {featuredProducts.map((product, index) => (
-                <Reveal key={product.id} delay={index * 0.05}>
+                <Reveal key={product.id ?? index} delay={index * 0.05}>
                   <ProductCard product={product} />
                 </Reveal>
               ))}

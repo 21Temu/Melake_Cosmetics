@@ -392,3 +392,202 @@
     }
   }
 }
+
+.ai-mascot {
+  position: relative;
+  display: block;
+  width: 40px;
+  height: 46px;
+  perspective: 120px;
+  transform-style: preserve-3d;
+  animation: ai-mascot-float 2.8s ease-in-out infinite;
+}
+
+.ai-mascot--compact {
+  scale: 0.78;
+}
+
+.ai-assistant-launcher:hover .ai-mascot {
+  animation-duration: 0.65s;
+}
+
+.ai-mascot--talking {
+  animation: ai-mascot-walk 0.42s ease-in-out infinite;
+}
+
+.ai-mascot__antenna {
+  position: absolute;
+  top: 2px;
+  left: 19px;
+  width: 2px;
+  height: 9px;
+  border-radius: 2px;
+  background: linear-gradient(#f9e5bf, #bd8149);
+}
+
+.ai-mascot__antenna::before {
+  position: absolute;
+  top: -3px;
+  left: -2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #ffe4a8;
+  box-shadow: 0 0 7px rgba(255, 228, 168, 0.85);
+  content: "";
+}
+
+.ai-mascot__head {
+  position: absolute;
+  z-index: 2;
+  top: 9px;
+  left: 4px;
+  width: 32px;
+  height: 24px;
+  border: 1px solid rgba(255, 255, 255, 0.75);
+  border-radius: 10px 10px 8px 8px;
+  background: linear-gradient(145deg, #fff4dc 3%, #e8bb7e 55%, #bd8149 100%);
+  box-shadow:
+    inset 2px 2px 4px rgba(255, 255, 255, 0.9),
+    inset -2px -3px 5px rgba(111, 65, 36, 0.25),
+    0 4px 7px rgba(38, 22, 14, 0.3);
+}
+
+.ai-mascot__visor {
+  position: absolute;
+  top: 5px;
+  left: 4px;
+  display: flex;
+  width: 22px;
+  height: 10px;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 5px;
+  background: linear-gradient(135deg, #34251f, #71493c);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.6);
+}
+
+.ai-mascot__eye {
+  width: 3px;
+  height: 4px;
+  border-radius: 50%;
+  background: #ffe4a8;
+  box-shadow: 0 0 4px rgba(255, 228, 168, 0.9);
+}
+
+.ai-mascot__mouth {
+  position: absolute;
+  bottom: 2px;
+  left: 50%;
+  width: 5px;
+  height: 2px;
+  border-radius: 3px;
+  background: #704537;
+  transform: translateX(-50%);
+}
+
+.ai-mascot--talking .ai-mascot__mouth {
+  animation: ai-mascot-speak 0.18s ease-in-out infinite alternate;
+}
+
+.ai-mascot__body {
+  position: absolute;
+  z-index: 1;
+  bottom: 4px;
+  left: 10px;
+  width: 20px;
+  height: 13px;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  border-radius: 6px 6px 7px 7px;
+  background: linear-gradient(140deg, #f8dcae, #bb7847 75%);
+  box-shadow:
+    inset 2px 1px 3px rgba(255, 255, 255, 0.65),
+    0 3px 5px rgba(38, 22, 14, 0.28);
+}
+
+.ai-mascot__arm {
+  position: absolute;
+  z-index: 0;
+  top: 31px;
+  width: 5px;
+  height: 9px;
+  border-radius: 4px;
+  background: linear-gradient(#f6d29a, #a9673e);
+  transform-origin: top center;
+}
+
+.ai-mascot__arm--left {
+  left: 6px;
+}
+
+.ai-mascot__arm--right {
+  right: 6px;
+}
+
+.ai-mascot--talking .ai-mascot__arm--left {
+  animation: ai-mascot-wave 0.3s ease-in-out infinite alternate;
+}
+
+.ai-mascot--talking .ai-mascot__arm--right {
+  animation: ai-mascot-wave 0.3s ease-in-out -0.3s infinite alternate-reverse;
+}
+
+.ai-mascot__leg {
+  position: absolute;
+  bottom: 0;
+  width: 6px;
+  height: 7px;
+  border-radius: 2px 2px 4px 4px;
+  background: linear-gradient(90deg, #eac28a, #a9673e);
+  transform-origin: top center;
+}
+
+.ai-mascot__leg--left {
+  left: 13px;
+}
+
+.ai-mascot__leg--right {
+  right: 13px;
+}
+
+.ai-mascot--talking .ai-mascot__leg--left {
+  animation: ai-mascot-step 0.24s ease-in-out infinite alternate;
+}
+
+.ai-mascot--talking .ai-mascot__leg--right {
+  animation: ai-mascot-step 0.24s ease-in-out -0.24s infinite alternate-reverse;
+}
+
+@keyframes ai-mascot-float {
+  0%, 100% { transform: translateY(0) rotateY(-8deg) rotateZ(-2deg); }
+  50% { transform: translateY(-2px) rotateY(8deg) rotateZ(2deg); }
+}
+
+@keyframes ai-mascot-walk {
+  0%, 100% { transform: translateY(0) rotateY(-10deg) rotateZ(-4deg); }
+  50% { transform: translateY(-4px) rotateY(10deg) rotateZ(4deg); }
+}
+
+@keyframes ai-mascot-step {
+  to { transform: translateY(-3px) rotate(-25deg); }
+}
+
+@keyframes ai-mascot-wave {
+  to { transform: rotate(28deg); }
+}
+
+@keyframes ai-mascot-speak {
+  to { transform: translateX(-50%) scaleY(2.2); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ai-mascot,
+  .ai-mascot--talking,
+  .ai-mascot--talking .ai-mascot__mouth,
+  .ai-mascot--talking .ai-mascot__arm,
+  .ai-mascot--talking .ai-mascot__leg {
+    animation: none;
+  }
+}

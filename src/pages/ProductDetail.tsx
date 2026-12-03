@@ -14,11 +14,31 @@ import {
   Package
 } from 'lucide-react';
 import { motion } from 'motion/react';
+import {
+  createRealtimeClient,
+  type MaterializedLiveQuerySubscription,
+  type SealedLiveQuery,
+} from '@neon/realtime/client';
 import { Product } from '../types';
 import { apiClient } from '../api/client';
 import { useCartStore } from '../store/useCartStore';
 import { toast } from '../components/MessageModal';
 import { t } from '../i18n';
+
+interface LiveProduct {
+  product_id: number;
+  product_name: string;
+  description: string;
+  price: string;
+  stock: number;
+  product_image: string | null;
+  category_name: string;
+}
+
+interface LiveProductQueryResponse {
+  query: SealedLiveQuery<LiveProduct>;
+  realtime_url: string;
+}
 
 const Reveal = ({
   children,
@@ -120,16 +140,133 @@ export default function ProductDetail() {
     fetchProduct();
   }, [id, slug]);
 
+  useEffect(() => {
+    const productId = product?.id;
+    if (!productId) return;
+
+    let disposed = false;
+    let renewalTimer: ReturnType<typeof setTimeout> | undefined;
+    let subscription: MaterializedLiveQuerySubscription<LiveProduct> | undefined;
+    let client: ReturnType<typeof createRealtimeClient> | undefined;
+    let hasReportedError = false;
+    let subscriptionFailed = false;
+
+    const fetchSealedQuery = async () => {
+      const response = await apiClient.post<LiveProductQueryResponse>(
+        `products/${productId}/live-query/`,
+        {},
+      );
+      return response.data;
+    };
+
+    const applyLiveProduct = (liveProduct: LiveProduct) => {
+      const liveStock = getStock(liveProduct.stock);
+      setProduct((current) => {
+        if (!current) return current;
+        return {
+          ...current,
+          name: liveProduct.product_name,
+          description: liveProduct.description,
+          price: formatPrice(liveProduct.price),
+          stock: liveStock,
+          image: liveProduct.product_image || current.image,
+          product_image: liveProduct.product_image || current.image,
+        };
+      });
+      setQuantity((current) => Math.min(current, liveStock || 1));
+    };
+
+    const reportUnavailable = (error: unknown) => {
+      if (disposed || hasReportedError) return;
+      hasReportedError = true;
+      console.error('Live product updates are unavailable:', error);
+      toast.error(t('Live product updates are temporarily unavailable.'));
+    };
+
+    const scheduleRenewal = (expiresAt: number) => {
+      if (renewalTimer) clearTimeout(renewalTimer);
+      renewalTimer = setTimeout(() => {
+        void renewQuery();
+      }, Math.max(0, expiresAt - Date.now() - 10_000));
+    };
+
+    const renewQuery = async () => {
+      if (disposed || subscriptionFailed || !subscription) return;
+
+      let next: LiveProductQueryResponse;
+      try {
+        next = await fetchSealedQuery();
+      } catch (error) {
+        reportUnavailable(error);
+        if (!disposed && !subscriptionFailed) {
+          renewalTimer = setTimeout(() => {
+            void renewQuery();
+          }, 1_000);
+        }
+        return;
+      }
+
+      if (disposed || subscriptionFailed || !subscription) return;
+      scheduleRenewal(next.query.expiresAt);
+      try {
+        await subscription.renew(next.query);
+      } catch (error) {
+        subscriptionFailed = true;
+        if (renewalTimer) clearTimeout(renewalTimer);
+        reportUnavailable(error);
+      }
+    };
+
+    const startSubscription = async () => {
+      try {
+        const initial = await fetchSealedQuery();
+        if (disposed) return;
+
+        client = createRealtimeClient({ url: initial.realtime_url });
+        subscription = client.subscribe(initial.query);
+        subscription.onChange((snapshot) => {
+          if (snapshot.status === 'error') {
+            subscriptionFailed = true;
+            if (renewalTimer) clearTimeout(renewalTimer);
+            reportUnavailable(snapshot.error);
+            return;
+          }
+          if (snapshot.data === undefined) return;
+
+          const liveProduct = snapshot.data[0];
+          if (liveProduct) {
+            applyLiveProduct(liveProduct);
+          } else {
+            setError(t('The product you are looking for could not be found.'));
+            setProduct(null);
+          }
+        });
+        scheduleRenewal(initial.query.expiresAt);
+      } catch (error) {
+        reportUnavailable(error);
+      }
+    };
+
+    void startSubscription();
+    return () => {
+      disposed = true;
+      if (renewalTimer) clearTimeout(renewalTimer);
+      subscription?.unsubscribe();
+      client?.close();
+    };
+  }, [product?.id]);
+
   const currentStock = getStock(product?.stock);
   const currentPrice = formatPrice(product?.price);
 
   const productName =
     product?.name || product?.product_name || t('Product');
 
-  const categoryName =
-    typeof product?.category === 'object' && product?.category !== null
-      ? t((product.category as { name?: string }).name || 'Cosmetics')
-      : t(product?.category_name || product?.category || 'Cosmetics');
+  const categoryName = product
+    ? typeof product.category === 'string'
+      ? t(product.category_name || product.category)
+      : t(product.category?.name || product.category_name || 'Cosmetics')
+    : t('Cosmetics');
 
   const getProductImage = (): string => {
     const image = product?.product_image || product?.image;
@@ -271,8 +408,8 @@ export default function ProductDetail() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-24 items-center">
 
           {/* Product Image */}
-          <Reveal className="relative">
-            <div className="relative bg-[#f7f4f0] overflow-hidden aspect-[4/5] max-h-[780px]">
+          <Reveal className="relative mx-auto w-full max-w-[400px]">
+            <div className="relative bg-[#f7f4f0] overflow-hidden aspect-[4/5] max-h-[500px]">
               <img
                 src={productImage}
                 alt={productName}

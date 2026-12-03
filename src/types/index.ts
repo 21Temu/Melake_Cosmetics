@@ -15,19 +15,26 @@ export interface Category {
   name: string;
   slug: string;
   image?: string;
+  description?: string;
 }
 
 export interface Product {
   id: number;
+  product_id?: number;
   name: string;
-  slug: string;
+  product_name?: string;
+  slug?: string;
   description: string;
   price: number;
   stock: number;
-  category: Category;
+  category: Category | string;
+  category_name?: string;
   image: string;
-  is_featured: boolean;
-  created_at: string;
+  product_image?: string;
+  is_featured?: boolean;
+  status?: boolean;
+  sold_count?: number;
+  created_at?: string;
 }
 
 export interface CartItem {
