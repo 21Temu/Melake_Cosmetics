@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { User } from '../types';
+import { useCartStore } from './useCartStore';
 
 interface AuthState {
   user: User | null;
@@ -25,17 +26,10 @@ export const useAuthStore = create<AuthState>()(
       },
       
       logout: () => {
-        // Clear auth data
         localStorage.removeItem('token');
         localStorage.removeItem('user');
-        
-        // Clear cart data
-        const { useCartStore } = require('../store/useCartStore');
-        if (useCartStore && useCartStore.getState) {
-          useCartStore.getState().resetCart();
-        }
-        
-        set({ user: null, isAuthenticated: false });
+        useCartStore.getState().resetCart();
+        set({ user: null, isAuthenticated: false, isLoading: false });
       },
       
       checkAuth: () => {

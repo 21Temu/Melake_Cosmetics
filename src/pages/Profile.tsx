@@ -1,63 +1,57 @@
+
 import React, { useState, useEffect } from 'react';
 import { useAuthStore } from '../store/useAuthStore';
 import { useNavigate } from 'react-router-dom';
 import { apiClient } from '../api/client';
-import { toast } from 'sonner';
-import { 
-  User, 
-  Mail, 
-  Phone, 
-  MapPin, 
-  Lock, 
-  Save, 
-  Camera, 
+import { toast } from '../components/MessageModal';
+import {
+  User,
+  Mail,
+  Phone,
+  MapPin,
+  Lock,
+  Save,
   Shield,
   Bell,
-  Moon,
-  Sun,
-  Globe,
   LogOut,
   ChevronRight,
-  CheckCircle,
-  AlertCircle
+  CheckCircle2,
+  AlertCircle,
+  Sparkles,
+  Eye,
+  EyeOff,
+  Settings as SettingsIcon,
+  ArrowRight,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { t } from '../i18n';
+
+type TabId = 'profile' | 'security' | 'notifications';
 
 export default function Settings() {
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
-  
-  const [activeTab, setActiveTab] = useState('profile');
-  const [isLoading, setIsLoading] = useState(false);
+
+  const [activeTab, setActiveTab] = useState<TabId>('profile');
   const [isSaving, setIsSaving] = useState(false);
-  
-  // Profile Form State
+  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+
   const [profileForm, setProfileForm] = useState({
     full_name: '',
     username: '',
     email: '',
     phone_number: '',
-    address: ''
+    address: '',
   });
-  
-  // Password Form State
+
   const [passwordForm, setPasswordForm] = useState({
     current_password: '',
     new_password: '',
-    confirm_password: ''
+    confirm_password: '',
   });
-  
-  // Notification Settings
-  const [notifications, setNotifications] = useState({
-    email_notifications: true,
-    order_updates: true,
-    promotions: false,
-    message_alerts: true
-  });
-  
-  // Theme Preference
-  const [theme, setTheme] = useState(localStorage.getItem('theme') || 'light');
-  
+
   useEffect(() => {
     if (user) {
       setProfileForm({
@@ -65,457 +59,705 @@ export default function Settings() {
         username: user.username || '',
         email: user.email || '',
         phone_number: user.phone_number || '',
-        address: user.address || ''
+        address: user.address || '',
       });
     }
   }, [user]);
-  
-  const handleProfileChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+
+  const handleProfileChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
+  ) => {
     const { name, value } = e.target;
-    setProfileForm(prev => ({ ...prev, [name]: value }));
+    setProfileForm((prev) => ({ ...prev, [name]: value }));
   };
-  
+
   const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
-    setPasswordForm(prev => ({ ...prev, [name]: value }));
+    setPasswordForm((prev) => ({ ...prev, [name]: value }));
   };
-  
-  const handleNotificationChange = (key: string) => {
-    setNotifications(prev => ({ ...prev, [key]: !prev[key] }));
-  };
-  
-  const handleThemeChange = (newTheme: string) => {
-    setTheme(newTheme);
-    localStorage.setItem('theme', newTheme);
-    if (newTheme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
-    toast.success(`Theme changed to ${newTheme} mode`);
-  };
-  
+
   const updateProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!user?.id) {
+      toast.error(t('User information is unavailable'));
+      return;
+    }
+
     setIsSaving(true);
-    
+
     try {
-      // Use the custom update_profile endpoint we added to UserViewSet
-      const response = await apiClient.patch(`users/${user?.id}/update_profile/`, {
-        full_name: profileForm.full_name,
-        username: profileForm.username,
-        email: profileForm.email,
-        phone_number: profileForm.phone_number,
-        address: profileForm.address
-      });
-      
-      console.log('Profile update response:', response.data);
-      
-      // Update local storage with new user data
-      const updatedUser = response.data.user;
+      const response = await apiClient.patch(
+        `users/${user.id}/update_profile/`,
+        profileForm
+      );
+
+      const updatedUser = response.data.user || response.data;
+
       localStorage.setItem('user', JSON.stringify(updatedUser));
-      
-      // Update the auth store
       useAuthStore.setState({ user: updatedUser });
-      
-      toast.success('Profile updated successfully');
-      
-      // Refresh page to show updated info
-      setTimeout(() => {
-        window.location.reload();
-      }, 1500);
-      
+
+      toast.success(t('Your profile has been updated successfully.'));
     } catch (error: any) {
-      console.error('Error updating profile:', error);
-      console.error('Error response:', error.response?.data);
-      
-      // Show detailed error message
-      if (error.response?.data) {
-        const errors = error.response.data;
-        if (typeof errors === 'object') {
-          Object.keys(errors).forEach(key => {
-            toast.error(`${key}: ${errors[key]}`);
-          });
-        } else {
-          toast.error(errors.message || 'Failed to update profile');
-        }
+      console.error('Profile update error:', error);
+
+      const errors = error.response?.data;
+
+      if (errors && typeof errors === 'object') {
+        Object.entries(errors).forEach(([key, value]) => {
+          const message = Array.isArray(value)
+            ? value.join(', ')
+            : typeof value === 'string'
+              ? value
+              : JSON.stringify(value);
+
+          toast.error(`${key}: ${message}`);
+        });
       } else {
-        toast.error('Failed to update profile');
+        toast.error(t('Unable to update your profile. Please try again.'));
       }
     } finally {
       setIsSaving(false);
     }
   };
-  
+
   const updatePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     if (passwordForm.new_password !== passwordForm.confirm_password) {
-      toast.error('New passwords do not match');
+      toast.error(t('Your new passwords do not match.'));
       return;
     }
-    
+
     if (passwordForm.new_password.length < 6) {
-      toast.error('Password must be at least 6 characters');
+      toast.error(t('Password must contain at least 6 characters.'));
       return;
     }
-    
+
+    if (passwordForm.current_password === passwordForm.new_password) {
+      toast.error(t('Your new password must be different.'));
+      return;
+    }
+
     setIsSaving(true);
-    
+
     try {
       await apiClient.post('users/change_password/', {
         current_password: passwordForm.current_password,
-        new_password: passwordForm.new_password
+        new_password: passwordForm.new_password,
       });
-      
-      toast.success('Password changed successfully');
+
+      toast.success(t('Your password has been changed successfully.'));
+
       setPasswordForm({
         current_password: '',
         new_password: '',
-        confirm_password: ''
+        confirm_password: '',
       });
-      
     } catch (error: any) {
-      console.error('Error changing password:', error);
-      toast.error(error.response?.data?.message || 'Failed to change password');
+      console.error('Password change error:', error);
+
+      toast.error(
+        error.response?.data?.message ||
+        error.response?.data?.detail ||
+        t('Unable to change your password. Please try again.')
+      );
     } finally {
       setIsSaving(false);
     }
   };
-  
+
   const handleLogout = () => {
     logout();
     navigate('/login');
-    toast.success('Logged out successfully');
+    toast.success(t('You have been signed out.'));
   };
-  
+
   const tabs = [
-    { id: 'profile', label: 'Profile Information', icon: User },
-    { id: 'security', label: 'Security', icon: Shield },
-    { id: 'notifications', label: 'Notifications( Coming Soon ) ', icon: Bell },
+    {
+      id: 'profile' as TabId,
+      label: 'Personal Information',
+      description: 'Manage your personal details',
+      icon: User,
+    },
+    {
+      id: 'security' as TabId,
+      label: 'Security',
+      description: 'Password and account protection',
+      icon: Shield,
+    },
+    {
+      id: 'notifications' as TabId,
+      label: 'Notifications',
+      description: 'Notification preferences',
+      icon: Bell,
+      comingSoon: true,
+    },
   ];
-  
+
+  const inputClass =
+    'w-full rounded-xl border border-[#e9e1d9] bg-[#fdfcfb] px-4 py-3 text-sm text-[#29231f] placeholder:text-[#b8afa7] outline-none transition-all duration-300 focus:border-[#a77b55] focus:bg-white focus:ring-4 focus:ring-[#a77b55]/10';
+
+  const labelClass =
+    'mb-2 block text-[11px] font-semibold uppercase tracking-[1.5px] text-[#776c63]';
+
+  const passwordFields = [
+    {
+      name: 'current_password',
+      label: 'Current Password',
+      value: passwordForm.current_password,
+      show: showCurrentPassword,
+      toggle: () => setShowCurrentPassword(!showCurrentPassword),
+    },
+    {
+      name: 'new_password',
+      label: 'New Password',
+      value: passwordForm.new_password,
+      show: showNewPassword,
+      toggle: () => setShowNewPassword(!showNewPassword),
+    },
+    {
+      name: 'confirm_password',
+      label: 'Confirm New Password',
+      value: passwordForm.confirm_password,
+      show: showConfirmPassword,
+      toggle: () => setShowConfirmPassword(!showConfirmPassword),
+    },
+  ];
+
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900 py-12 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-6xl mx-auto">
-        {/* Header */}
-        <div className="mb-8">
-          <h1 className="text-3xl font-semibold text-gray-900 dark:text-white mb-2">
-            Settings
+    <div className="min-h-screen bg-[#faf8f5] pb-20 pt-10 sm:pt-14">
+      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
+
+        {/* Page Heading */}
+        <motion.div
+          initial={{ opacity: 0, y: 15 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-10"
+        >
+          <div className="mb-3 flex items-center gap-2 text-[#a77b55]">
+            <Sparkles size={15} />
+            <span className="text-[10px] font-semibold uppercase tracking-[3px]">
+              {t('Your Account')}
+            </span>
+          </div>
+
+          <h1 className="font-serif text-4xl text-[#29231f] sm:text-5xl">
+            {t('Account Settings')}
           </h1>
-          <p className="text-gray-500 dark:text-gray-400">
-            Manage your account settings and preferences
+
+          <p className="mt-3 max-w-xl text-sm leading-7 text-[#8b8178]">
+            {t('Personalize your experience and manage your account information in one place.')}
           </p>
-        </div>
-        
-        <div className="flex flex-col lg:flex-row gap-8">
-          {/* Sidebar Tabs */}
-          <div className="lg:w-80 flex-shrink-0">
-            <div className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden sticky top-24">
-              <div className="p-4 border-b border-gray-200 dark:border-gray-700">
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-full bg-gradient-to-br from-blue-500 to-purple-600 flex items-center justify-center">
-                    <User className="w-6 h-6 text-white" />
-                  </div>
-                  <div>
-                    <h3 className="font-medium text-gray-900 dark:text-white">
-                      {user?.full_name || user?.username}
-                    </h3>
-                    <p className="text-sm text-gray-500 dark:text-gray-400">
-                      {user?.email}
-                    </p>
+        </motion.div>
+
+        <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-[300px_minmax(0,1fr)]">
+
+          {/* Sidebar */}
+          <motion.aside
+            initial={{ opacity: 0, x: -15 }}
+            animate={{ opacity: 1, x: 0 }}
+            className="overflow-hidden rounded-2xl border border-[#eee7df] bg-white shadow-[0_8px_35px_rgba(70,50,30,0.035)]"
+          >
+            {/* User Card */}
+            <div className="border-b border-[#f0eae4] p-6">
+              <div className="flex items-center gap-4">
+                <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[#f5eee7] text-[#a77b55]">
+                  <User size={25} strokeWidth={1.5} />
+                </div>
+
+                <div className="min-w-0">
+                  <h3 className="truncate font-serif text-lg text-[#29231f]">
+                    {user?.full_name || user?.username || t('Your Account')}
+                  </h3>
+
+                  <p className="mt-1 truncate text-xs text-[#968b81]">
+                    {user?.email || t('Account holder')}
+                  </p>
+
+                  <div className="mt-2 inline-flex items-center gap-1.5 text-[9px] font-semibold uppercase tracking-[1.5px] text-[#a77b55]">
+                    <CheckCircle2 size={11} />
+                    {t('Member Account')}
                   </div>
                 </div>
               </div>
-              
-              <nav className="p-2">
+            </div>
+
+            {/* Navigation */}
+            <div className="p-3">
+              <p className="px-3 pb-3 pt-2 text-[9px] font-semibold uppercase tracking-[2px] text-[#b2a69b]">
+                {t('Account Preferences')}
+              </p>
+
+              <nav className="space-y-1">
                 {tabs.map((tab) => {
                   const Icon = tab.icon;
+                  const isActive = activeTab === tab.id;
+
                   return (
                     <button
                       key={tab.id}
+                      type="button"
                       onClick={() => setActiveTab(tab.id)}
-                      className={`w-full flex items-center justify-between px-4 py-3 rounded-xl transition-all mb-1 ${
-                        activeTab === tab.id
-                          ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400'
-                          : 'text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700/50'
+                      className={`group flex w-full items-center justify-between rounded-xl px-3 py-3.5 text-left transition-all duration-300 ${
+                        isActive
+                          ? 'bg-[#f7f1eb] text-[#9a704d]'
+                          : 'text-[#81776e] hover:bg-[#faf8f5] hover:text-[#29231f]'
                       }`}
                     >
                       <div className="flex items-center gap-3">
-                        <Icon className="w-5 h-5" />
-                        <span className="font-medium">{tab.label}</span>
+                        <Icon
+                          size={19}
+                          strokeWidth={1.7}
+                          className={isActive ? 'text-[#a77b55]' : ''}
+                        />
+
+                        <div>
+                          <p className="text-xs font-semibold">
+                            {t(tab.label)}
+                          </p>
+
+                          {tab.comingSoon && (
+                            <span className="mt-1 block text-[9px] text-[#b29a85]">
+                              {t('Coming soon')}
+                            </span>
+                          )}
+                        </div>
                       </div>
-                      <ChevronRight className={`w-4 h-4 transition-transform ${
-                        activeTab === tab.id ? 'opacity-100' : 'opacity-0'
-                      }`} />
+
+                      <ChevronRight
+                        size={15}
+                        className={`transition-all ${
+                          isActive
+                            ? 'translate-x-0 text-[#a77b55] opacity-100'
+                            : '-translate-x-1 opacity-0 group-hover:translate-x-0 group-hover:opacity-100'
+                        }`}
+                      />
                     </button>
                   );
                 })}
               </nav>
-              
-              <div className="p-4 border-t border-gray-200 dark:border-gray-700">
-                <button
-                  onClick={handleLogout}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2 rounded-xl text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 transition-colors"
-                >
-                  <LogOut className="w-5 h-5" />
-                  <span>Sign out</span>
-                </button>
-              </div>
             </div>
-          </div>
-          
-          {/* Content Area */}
-          <div className="flex-1">
+
+            {/* Sign Out */}
+            <div className="border-t border-[#f0eae4] p-4">
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="flex w-full items-center justify-center gap-2 rounded-xl px-4 py-3 text-xs font-semibold text-[#b45f52] transition-all hover:bg-[#fbf2f0]"
+              >
+                <LogOut size={16} />
+                {t('Sign Out')}
+              </button>
+            </div>
+          </motion.aside>
+
+          {/* Main Content */}
+          <div className="min-w-0">
             <AnimatePresence mode="wait">
-              {/* Profile Tab */}
+
+              {/* PROFILE TAB */}
               {activeTab === 'profile' && (
-                <motion.div
+                <motion.section
                   key="profile"
-                  initial={{ opacity: 0, y: 20 }}
+                  initial={{ opacity: 0, y: 15 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -20 }}
-                  transition={{ duration: 0.2 }}
-                  className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden"
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.25 }}
+                  className="overflow-hidden rounded-2xl border border-[#eee7df] bg-white shadow-[0_8px_35px_rgba(70,50,30,0.035)]"
                 >
-                  <div className="p-6 border-b border-gray-200 dark:border-gray-700">
-                    <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
-                      Profile Information
-                    </h2>
-                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                      Update your personal information
-                    </p>
+                  <div className="border-b border-[#f0eae4] px-6 py-6 sm:px-8">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f7f1eb] text-[#a77b55]">
+                        <User size={21} />
+                      </div>
+
+                      <div>
+                        <h2 className="font-serif text-2xl text-[#29231f]">
+                          {t('Personal Information')}
+                        </h2>
+                        <p className="mt-1 text-xs text-[#968b81]">
+                          {t('Keep your account details up to date.')}
+                        </p>
+                      </div>
+                    </div>
                   </div>
-                  
-                  <form onSubmit={updateProfile} className="p-6 space-y-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                          Full Name
-                        </label>
-                        <input
-                          type="text"
-                          name="full_name"
-                          value={profileForm.full_name}
-                          onChange={handleProfileChange}
-                          className="w-full px-4 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                          placeholder="Your full name"
-                        />
-                      </div>
-                      
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                          Username
-                        </label>
-                        <input
-                          type="text"
-                          name="username"
-                          value={profileForm.username}
-                          onChange={handleProfileChange}
-                          className="w-full px-4 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                          placeholder="Username"
-                        />
-                      </div>
-                      
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                          Email Address
-                        </label>
-                        <input
-                          type="email"
-                          name="email"
-                          value={profileForm.email}
-                          onChange={handleProfileChange}
-                          className="w-full px-4 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                          placeholder="your@email.com"
-                        />
-                      </div>
-                      
-                      <div>
-                        <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                          Phone Number
-                        </label>
-                        <input
-                          type="tel"
-                          name="phone_number"
-                          value={profileForm.phone_number}
-                          onChange={handleProfileChange}
-                          className="w-full px-4 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                          placeholder="+251 912 345 678"
-                        />
-                      </div>
-                    </div>
-                    
+
+                  <form onSubmit={updateProfile} className="space-y-7 p-6 sm:p-8">
+
                     <div>
-                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                        Address
-                      </label>
-                      <textarea
-                        name="address"
-                        value={profileForm.address}
-                        onChange={handleProfileChange}
-                        rows={3}
-                        className="w-full px-4 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all resize-none"
-                        placeholder="Your delivery address"
-                      />
+                      <div className="mb-5 flex items-center gap-2">
+                        <span className="h-px w-6 bg-[#a77b55]" />
+                        <h3 className="text-[10px] font-semibold uppercase tracking-[2px] text-[#a77b55]">
+                          {t('Basic Details')}
+                        </h3>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
+
+                        <div>
+                          <label className={labelClass}>{t('Full Name')}</label>
+                          <div className="relative">
+                            <User
+                              size={17}
+                              className="absolute left-4 top-1/2 -translate-y-1/2 text-[#b4a79a]"
+                            />
+                            <input
+                              type="text"
+                              name="full_name"
+                              value={profileForm.full_name}
+                              onChange={handleProfileChange}
+                              className={`${inputClass} pl-11`}
+                              placeholder={t('Enter your full name')}
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className={labelClass}>{t('Username')}</label>
+                          <div className="relative">
+                            <User
+                              size={17}
+                              className="absolute left-4 top-1/2 -translate-y-1/2 text-[#b4a79a]"
+                            />
+                            <input
+                              type="text"
+                              name="username"
+                              value={profileForm.username}
+                              onChange={handleProfileChange}
+                              className={`${inputClass} pl-11`}
+                              placeholder={t('Your username')}
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className={labelClass}>{t('Email Address')}</label>
+                          <div className="relative">
+                            <Mail
+                              size={17}
+                              className="absolute left-4 top-1/2 -translate-y-1/2 text-[#b4a79a]"
+                            />
+                            <input
+                              type="email"
+                              name="email"
+                              value={profileForm.email}
+                              onChange={handleProfileChange}
+                              className={`${inputClass} pl-11`}
+                              placeholder="your@email.com"
+                            />
+                          </div>
+                        </div>
+
+                        <div>
+                          <label className={labelClass}>{t('Phone Number')}</label>
+                          <div className="relative">
+                            <Phone
+                              size={17}
+                              className="absolute left-4 top-1/2 -translate-y-1/2 text-[#b4a79a]"
+                            />
+                            <input
+                              type="tel"
+                              name="phone_number"
+                              value={profileForm.phone_number}
+                              onChange={handleProfileChange}
+                              className={`${inputClass} pl-11`}
+                              placeholder="+251 912 345 678"
+                            />
+                          </div>
+                        </div>
+                      </div>
                     </div>
-                    
-                    <div className="flex justify-end pt-4">
-                      <button
-                        type="submit"
-                        disabled={isSaving}
-                        className="flex items-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl transition-all disabled:opacity-50"
-                      >
-                        {isSaving ? (
-                          <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
-                        ) : (
-                          <Save className="w-5 h-5" />
-                        )}
-                        Save Changes
-                      </button>
-                    </div>
-                  </form>
-                </motion.div>
-              )}
-              
-              {/* Security Tab */}
-              {activeTab === 'security' && (
-                <motion.div
-                  key="security"
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -20 }}
-                  className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden"
-                >
-                  <div className="p-6 border-b border-gray-200 dark:border-gray-700">
-                    <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
-                      Security
-                    </h2>
-                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                      Update your password
-                    </p>
-                  </div>
-                  
-                  <form onSubmit={updatePassword} className="p-6 space-y-6">
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                        Current Password
-                      </label>
-                      <input
-                        type="password"
-                        name="current_password"
-                        value={passwordForm.current_password}
-                        onChange={handlePasswordChange}
-                        className="w-full px-4 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                        required
-                      />
-                    </div>
-                    
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                        New Password
-                      </label>
-                      <input
-                        type="password"
-                        name="new_password"
-                        value={passwordForm.new_password}
-                        onChange={handlePasswordChange}
-                        className="w-full px-4 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                        required
-                      />
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-                        At least 6 characters
+
+                    <div className="border-t border-[#f1ebe5] pt-6">
+                      <div className="mb-5 flex items-center gap-2">
+                        <span className="h-px w-6 bg-[#a77b55]" />
+                        <h3 className="text-[10px] font-semibold uppercase tracking-[2px] text-[#a77b55]">
+                          {t('Delivery Information')}
+                        </h3>
+                      </div>
+
+                      <label className={labelClass}>{t('Delivery Address')}</label>
+                      <div className="relative">
+                        <MapPin
+                          size={17}
+                          className="absolute left-4 top-4 text-[#b4a79a]"
+                        />
+                        <textarea
+                          name="address"
+                          value={profileForm.address}
+                          onChange={handleProfileChange}
+                          rows={4}
+                          className={`${inputClass} resize-none pl-11`}
+                          placeholder={t('Enter your delivery address...')}
+                        />
+                      </div>
+                      <p className="mt-2 text-[10px] text-[#a99e94]">
+                        {t('This address can be used when placing your orders.')}
                       </p>
                     </div>
-                    
-                    <div>
-                      <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-                        Confirm New Password
-                      </label>
-                      <input
-                        type="password"
-                        name="confirm_password"
-                        value={passwordForm.confirm_password}
-                        onChange={handlePasswordChange}
-                        className="w-full px-4 py-2.5 rounded-xl border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-gray-900 dark:text-white focus:ring-2 focus:ring-blue-500 focus:border-transparent transition-all"
-                        required
-                      />
-                    </div>
-                    
-                    <div className="flex justify-end pt-4">
+
+                    <div className="flex flex-col justify-between gap-4 border-t border-[#f1ebe5] pt-6 sm:flex-row sm:items-center">
+                      <p className="text-[11px] text-[#a99e94]">
+                        {t('Make sure your information is accurate.')}
+                      </p>
+
                       <button
                         type="submit"
                         disabled={isSaving}
-                        className="flex items-center gap-2 px-6 py-2.5 bg-blue-600 hover:bg-blue-700 text-white font-medium rounded-xl transition-all disabled:opacity-50"
+                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#a77b55] px-7 py-3.5 text-xs font-semibold text-white shadow-lg shadow-[#a77b55]/15 transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#8f6747] disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         {isSaving ? (
-                          <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></div>
+                          <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
                         ) : (
-                          <Lock className="w-5 h-5" />
+                          <Save size={16} />
                         )}
-                        Change Password
+                        {isSaving ? t('Saving...') : t('Save Changes')}
                       </button>
                     </div>
                   </form>
-                </motion.div>
+                </motion.section>
               )}
-              
-              {/* Notifications Tab */}
-              {activeTab === 'notifications' && (
-                <motion.div
-                  key="notifications"
-                  initial={{ opacity: 0, y: 20 }}
+
+              {/* SECURITY TAB */}
+              {activeTab === 'security' && (
+                <motion.section
+                  key="security"
+                  initial={{ opacity: 0, y: 15 }}
                   animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, y: -20 }}
-                  className="bg-white dark:bg-gray-800 rounded-2xl shadow-sm border border-gray-200 dark:border-gray-700 overflow-hidden"
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.25 }}
+                  className="overflow-hidden rounded-2xl border border-[#eee7df] bg-white shadow-[0_8px_35px_rgba(70,50,30,0.035)]"
                 >
-                  <div className="p-6 border-b border-gray-200 dark:border-gray-700">
-                    <h2 className="text-xl font-semibold text-gray-900 dark:text-white">
-                      Notifications <b>( Coming Soon )</b>
-                    </h2>
-                    <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-                      Choose what notifications you want to receive
-                    </p>
+                  <div className="border-b border-[#f0eae4] px-6 py-6 sm:px-8">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f7f1eb] text-[#a77b55]">
+                        <Shield size={21} />
+                      </div>
+
+                      <div>
+                        <h2 className="font-serif text-2xl text-[#29231f]">
+                          {t('Security Settings')}
+                        </h2>
+                        <p className="mt-1 text-xs text-[#968b81]">
+                          {t('Keep your account safe and secure.')}
+                        </p>
+                      </div>
+                    </div>
                   </div>
-                  
-                  <div className="p-6 space-y-4">
-                    {[
-                      { key: 'email_notifications', label: 'Email Notifications', desc: 'Receive updates via email' },
-                      { key: 'order_updates', label: 'Order Updates', desc: 'Get notified about order status changes' },
-                      { key: 'promotions', label: 'Promotions & Offers', desc: 'Receive special offers and discounts' },
-                      { key: 'message_alerts', label: 'Message Alerts', desc: 'Get notified when you receive new messages' }
-                    ].map((item) => (
-                      <div key={item.key} className="flex items-center justify-between py-3">
+
+                  <form onSubmit={updatePassword} className="space-y-6 p-6 sm:p-8">
+
+                    <div className="rounded-xl border border-[#eee6dd] bg-[#faf8f5] p-4">
+                      <div className="flex items-start gap-3">
+                        <div className="mt-0.5 text-[#a77b55]">
+                          <Lock size={18} />
+                        </div>
                         <div>
-                          <h3 className="font-medium text-gray-900 dark:text-white">
-                            {item.label}
+                          <h3 className="text-xs font-semibold text-[#51453c]">
+                            {t('Password Protection')}
                           </h3>
-                          <p className="text-sm text-gray-500 dark:text-gray-400">
-                            {item.desc}
+                          <p className="mt-1 text-[11px] leading-6 text-[#968b81]">
+                            Choose a strong password that is difficult for
+                            {t('Choose a strong password that is difficult for others to guess. Avoid reusing passwords from other accounts.')}
                           </p>
                         </div>
-                        {/* <button
-                          onClick={() => handleNotificationChange(item.key)}
-                          className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
-                            notifications[item.key as keyof typeof notifications]
-                              ? 'bg-blue-600'
-                              : 'bg-gray-300 dark:bg-gray-600'
-                          }`}
-                        >
-                          <span
-                            className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                              notifications[item.key as keyof typeof notifications]
-                                ? 'translate-x-6'
-                                : 'translate-x-1'
-                            }`}
+                      </div>
+                    </div>
+
+                    {passwordFields.map((field) => (
+                      <div key={field.name}>
+                        <label className={labelClass}>
+                          {t(field.label)}
+                        </label>
+
+                        <div className="relative">
+                          <Lock
+                            size={17}
+                            className="absolute left-4 top-1/2 -translate-y-1/2 text-[#b4a79a]"
                           />
-                        </button> */}
+
+                          <input
+                            type={field.show ? 'text' : 'password'}
+                            name={field.name}
+                            value={field.value}
+                            onChange={handlePasswordChange}
+                            className={`${inputClass} pl-11 pr-12`}
+                            placeholder={t('Enter {field}', { field: t(field.label).toLowerCase() })}
+                            required
+                            autoComplete={
+                              field.name === 'current_password'
+                                ? 'current-password'
+                                : 'new-password'
+                            }
+                          />
+
+                          <button
+                            type="button"
+                            onClick={field.toggle}
+                            className="absolute right-4 top-1/2 -translate-y-1/2 text-[#a99e94] transition-colors hover:text-[#a77b55]"
+                            aria-label={t(field.show ? 'Hide password' : 'Show password')}
+                          >
+                            {field.show ? (
+                              <EyeOff size={17} />
+                            ) : (
+                              <Eye size={17} />
+                            )}
+                          </button>
+                        </div>
+
+                        {field.name === 'new_password' && (
+                          <p className="mt-2 text-[10px] text-[#a99e94]">
+                            {t('Use at least 6 characters.')}
+                          </p>
+                        )}
                       </div>
                     ))}
-                  </div>
-                </motion.div>
+
+                    <div className="flex justify-end border-t border-[#f1ebe5] pt-6">
+                      <button
+                        type="submit"
+                        disabled={isSaving}
+                        className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#a77b55] px-7 py-3.5 text-xs font-semibold text-white shadow-lg shadow-[#a77b55]/15 transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#8f6747] disabled:cursor-not-allowed disabled:opacity-60"
+                      >
+                        {isSaving ? (
+                          <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+                        ) : (
+                          <Shield size={16} />
+                        )}
+                        {isSaving ? t('Updating...') : t('Update Password')}
+                      </button>
+                    </div>
+                  </form>
+                </motion.section>
               )}
+
+              {/* NOTIFICATIONS TAB */}
+              {activeTab === 'notifications' && (
+                <motion.section
+                  key="notifications"
+                  initial={{ opacity: 0, y: 15 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={{ opacity: 0, y: -10 }}
+                  transition={{ duration: 0.25 }}
+                  className="overflow-hidden rounded-2xl border border-[#eee7df] bg-white shadow-[0_8px_35px_rgba(70,50,30,0.035)]"
+                >
+                  <div className="border-b border-[#f0eae4] px-6 py-6 sm:px-8">
+                    <div className="flex items-center gap-3">
+                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#f7f1eb] text-[#a77b55]">
+                        <Bell size={21} />
+                      </div>
+
+                      <div>
+                        <h2 className="font-serif text-2xl text-[#29231f]">
+                          {t('Notifications')}
+                        </h2>
+                        <p className="mt-1 text-xs text-[#968b81]">
+                          {t('Manage how you receive account updates.')}
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-6 sm:p-8">
+                    <div className="rounded-2xl border border-[#eee5dc] bg-[#faf8f5] p-6 sm:p-8">
+                      <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-[#f0e6db] text-[#a77b55]">
+                        <Bell size={24} strokeWidth={1.5} />
+                      </div>
+
+                      <div className="mt-5 text-center">
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#eee5dc] px-3 py-1.5 text-[9px] font-semibold uppercase tracking-[1.5px] text-[#96714f]">
+                          <Sparkles size={11} />
+                          {t('Coming Soon')}
+                        </span>
+
+                        <h3 className="mt-4 font-serif text-2xl text-[#29231f]">
+                          {t('Stay in the Loop')}
+                        </h3>
+
+                        <p className="mx-auto mt-3 max-w-sm text-xs leading-7 text-[#92867c]">
+                          {t('Notification preferences are currently being developed. Soon, you will be able to manage order updates, promotional offers, and message alerts from here.')}
+                        </p>
+                      </div>
+
+                      <div className="mt-7 space-y-3">
+                        {[
+                          {
+                            icon: Mail,
+                            title: 'Email Notifications',
+                            description: 'Important account updates',
+                          },
+                          {
+                            icon: CheckCircle2,
+                            title: 'Order Updates',
+                            description: 'Stay informed about your purchases',
+                          },
+                          {
+                            icon: Sparkles,
+                            title: 'Special Offers',
+                            description: 'Discover promotions and new arrivals',
+                          },
+                          {
+                            icon: Bell,
+                            title: 'Message Alerts',
+                            description: 'Know when you receive a message',
+                          },
+                        ].map((item) => {
+                          const Icon = item.icon;
+
+                          return (
+                            <div
+                              key={item.title}
+                              className="flex items-center gap-3 rounded-xl border border-[#eee8e1] bg-white p-4"
+                            >
+                              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#f7f1eb] text-[#a77b55]">
+                                <Icon size={17} />
+                              </div>
+
+                              <div>
+                                <h4 className="text-xs font-semibold text-[#51453c]">
+                                  {t(item.title)}
+                                </h4>
+                                <p className="mt-1 text-[10px] text-[#a99e94]">
+                                  {t(item.description)}
+                                </p>
+                              </div>
+
+                              <div className="ml-auto">
+                                <AlertCircle
+                                  size={15}
+                                  className="text-[#c3b4a5]"
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </motion.section>
+              )}
+
             </AnimatePresence>
+
+            {/* Bottom Information */}
+            <div className="mt-6 flex flex-col items-center justify-between gap-3 px-2 sm:flex-row">
+              <p className="text-[10px] tracking-wide text-[#a99e94]">
+                {t('Your account information is managed securely.')}
+              </p>
+
+              <button
+                type="button"
+                onClick={() => navigate('/')}
+                className="group inline-flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[1.5px] text-[#a77b55] transition-colors hover:text-[#755337]"
+              >
+                {t('Back to Store')}
+                <ArrowRight
+                  size={13}
+                  className="transition-transform group-hover:translate-x-1"
+                />
+              </button>
+            </div>
           </div>
         </div>
       </div>

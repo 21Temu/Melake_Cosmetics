@@ -5,14 +5,16 @@ import { useAuthStore } from '../store/useAuthStore';
 interface ProtectedRouteProps {
   children: React.ReactNode;
   requireAdmin?: boolean;
+  requireSuperuser?: boolean;
 }
 
-export default function ProtectedRoute({ children, requireAdmin = false }: ProtectedRouteProps) {
+export default function ProtectedRoute({
+  children,
+  requireAdmin = false,
+  requireSuperuser = false,
+}: ProtectedRouteProps) {
   const { isAuthenticated, user, isLoading } = useAuthStore();
   const location = useLocation();
-
-  console.log('ProtectedRoute - Path:', location.pathname);
-  console.log('ProtectedRoute - IsAuthenticated:', isAuthenticated);
 
   if (isLoading) {
     return (
@@ -23,11 +25,10 @@ export default function ProtectedRoute({ children, requireAdmin = false }: Prote
   }
 
   if (!isAuthenticated) {
-    console.log('Not authenticated, redirecting to login with state:', location.pathname);
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 
-  if (requireAdmin && !user?.is_staff) {
+  if ((requireAdmin && !user?.is_staff) || (requireSuperuser && !user?.is_superuser)) {
     return <Navigate to="/" replace />;
   }
 

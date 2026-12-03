@@ -1,289 +1,550 @@
+
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { apiClient } from '../api/client';
-import { toast } from 'sonner';
-import { ArrowRight, Mail, Lock, User, Phone } from 'lucide-react';
+import { toast } from '../components/MessageModal';
+import {
+  ArrowRight,
+  Eye,
+  EyeOff,
+  Mail,
+  Lock,
+  User,
+  Phone,
+  Sparkles,
+  ShieldCheck,
+  CheckCircle2,
+} from 'lucide-react';
+import { motion } from 'framer-motion';
+import { t } from '../i18n';
 
 export default function Register() {
   const [formData, setFormData] = useState({
     username: '',
     email: '',
     password: '',
-    confirm_password: '', // ADD CONFIRM PASSWORD FIELD
+    confirm_password: '',
     full_name: '',
-    phone_number: '+251', // Ethiopian code pre-filled
+    phone_number: '+251',
   });
+
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+
   const navigate = useNavigate();
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleInputChange = (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
     const { name, value } = e.target;
-    
-    // Special handling for phone number to ensure +251 stays at beginning
+
     if (name === 'phone_number') {
       let phoneValue = value;
-      // If user deletes everything, restore +251
+
       if (!phoneValue || phoneValue === '') {
         phoneValue = '+251';
-      }
-      // If user types, ensure +251 is always at start
-      else if (!phoneValue.startsWith('+251')) {
-        // If user starts typing numbers without +251, add it
-        if (phoneValue.match(/^[0-9]+$/)) {
+      } else if (!phoneValue.startsWith('+251')) {
+        if (/^[0-9]+$/.test(phoneValue)) {
           phoneValue = '+251' + phoneValue;
-        }
-        // If user types something else, keep +251
-        else if (!phoneValue.includes('+251')) {
+        } else if (!phoneValue.includes('+251')) {
           phoneValue = '+251';
         }
       }
-      setFormData(prev => ({ ...prev, [name]: phoneValue }));
+
+      setFormData((prev) => ({
+        ...prev,
+        [name]: phoneValue,
+      }));
     } else {
-      setFormData(prev => ({ ...prev, [name]: value }));
+      setFormData((prev) => ({
+        ...prev,
+        [name]: value,
+      }));
     }
   };
 
-  // Handle phone number focus to ensure cursor goes to end
-  const handlePhoneFocus = (e: React.FocusEvent<HTMLInputElement>) => {
+  const handlePhoneFocus = (
+    e: React.FocusEvent<HTMLInputElement>
+  ) => {
     const input = e.target;
-    // Move cursor to end of input
-    setTimeout(() => {
-      input.setSelectionRange(input.value.length, input.value.length);
+
+    window.setTimeout(() => {
+      input.setSelectionRange(
+        input.value.length,
+        input.value.length
+      );
     }, 0);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (isLoading) return;
+
+    if (formData.password !== formData.confirm_password) {
+      toast.error(t('Passwords do not match'));
+      return;
+    }
+
+    if (formData.password.length < 8) {
+      toast.error(t('Password must be at least 8 characters'));
+      return;
+    }
+
+    const phoneRegex = /^\+251[0-9]{9}$/;
+
+    if (!phoneRegex.test(formData.phone_number)) {
+      toast.error(
+        t('Phone number must be in format: +251XXXXXXXXX')
+      );
+      return;
+    }
+
     setIsLoading(true);
 
     try {
-      // Validate password match
-      if (formData.password !== formData.confirm_password) {
-        toast.error('Passwords do not match');
-        setIsLoading(false);
-        return;
-      }
-
-      // Validate password length
-      if (formData.password.length < 8) {
-        toast.error('Password must be at least 8 characters');
-        setIsLoading(false);
-        return;
-      }
-
-      // Validate phone number format
-      const phoneRegex = /^\+251[0-9]{9}$/;
-      if (!phoneRegex.test(formData.phone_number)) {
-        toast.error('Phone number must be in format: +251XXXXXXXXX (9 digits after +251)');
-        setIsLoading(false);
-        return;
-      }
-
       const registerData = {
         username: formData.username.trim(),
         email: formData.email.trim(),
         password: formData.password,
         full_name: formData.full_name.trim(),
-        phone_number: formData.phone_number.trim()
+        phone_number: formData.phone_number.trim(),
       };
-      
-      console.log('Registering with:', registerData);
-      
-      const response = await apiClient.post('users/register/', registerData);
-      
+
+      const response = await apiClient.post(
+        'users/register/',
+        registerData
+      );
+
       console.log('Registration response:', response.data);
-      toast.success('Account created successfully! Please login.');
+
+      toast.success(
+        t('Account created successfully! Please login.')
+      );
+
       navigate('/login');
-      
     } catch (error: any) {
-      console.error('Registration error:', error.response?.data || error);
-      
-      // Handle different error responses
+      console.error(
+        'Registration error:',
+        error.response?.data || error
+      );
+
       if (error.response?.data) {
         const errors = error.response.data;
-        
-        // Check for specific field errors
-        if (errors.username) {
-          toast.error(`Username: ${errors.username}`);
+
+        if (typeof errors === 'string') {
+          const isHtml = /<!doctype html|<html[\s>]/i.test(
+            errors
+          );
+
+          toast.error(
+            isHtml
+              ? 'A server error occurred. Please try again later.'
+              : t(errors)
+          );
+        } else if (errors.username) {
+          toast.error(t('Username: {message}', { message: errors.username }));
         } else if (errors.email) {
-          toast.error(`Email: ${errors.email}`);
+          toast.error(t('Email: {message}', { message: errors.email }));
         } else if (errors.phone_number) {
-          toast.error(`Phone: ${errors.phone_number}`);
+          toast.error(t('Phone: {message}', { message: errors.phone_number }));
         } else if (errors.password) {
-          toast.error(`Password: ${errors.password}`);
+          toast.error(t('Password: {message}', { message: errors.password }));
         } else if (errors.detail) {
-          toast.error(errors.detail);
-        } else if (typeof errors === 'string') {
-          toast.error(errors);
+          toast.error(t(errors.detail));
         } else {
-          toast.error('Registration failed. Please check your information.');
+          toast.error(
+            t('Registration failed. Please check your information.')
+          );
         }
       } else {
-        toast.error('Failed to connect to server. Please try again.');
+        toast.error(
+          t('Failed to connect to server. Please try again.')
+        );
       }
     } finally {
       setIsLoading(false);
     }
   };
 
+  const inputClass =
+    'w-full pl-12 pr-4 py-3.5 bg-[#fdfcfb] border border-[#e9dfd5] text-sm text-[#29231f] placeholder:text-stone-400 outline-none transition-all focus:border-[#a77b55] focus:ring-2 focus:ring-[#a77b55]/10';
+
+  const labelClass =
+    'block text-[10px] uppercase tracking-[0.2em] font-semibold text-[#806044] mb-2.5';
+
   return (
-    <div className="min-h-[80vh] flex items-center justify-center py-12 px-4 sm:px-6 lg:px-8 bg-muted/30">
-      <div className="max-w-md w-full space-y-8 bg-card p-10 rounded-3xl border border-border/50 shadow-xl">
-        <div className="text-center">
-          <h2 className="mt-6 text-center font-serif text-4xl font-bold text-foreground">
-            Create Account
-          </h2>
-          <p className="mt-2 text-center text-sm text-muted-foreground">
-            Join Melake Mihiret Cosmetics today
-          </p>
-        </div>
-        
-        <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
-          <div className="space-y-4 rounded-md shadow-sm">
-            {/* Username Field */}
-            <div className="relative">
-              <label htmlFor="username" className="sr-only">Username</label>
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <User className="h-5 w-5 text-muted-foreground" />
+    <div className="min-h-screen bg-[#fdfcfb] flex items-center justify-center px-4 py-12 sm:py-16 relative overflow-hidden">
+
+      {/* Decorative Background */}
+      <div className="absolute top-0 left-0 w-80 h-80 bg-[#f2e8de] rounded-full blur-[110px] opacity-60 pointer-events-none" />
+      <div className="absolute bottom-0 right-0 w-96 h-96 bg-[#eadbcd] rounded-full blur-[120px] opacity-40 pointer-events-none" />
+
+      <div className="relative z-10 w-full max-w-6xl grid lg:grid-cols-2 bg-white border border-[#eee7e0] shadow-[0_20px_80px_rgba(41,35,31,0.07)] overflow-hidden">
+
+        {/* Left Brand Section */}
+        <div className="hidden lg:flex flex-col justify-between relative min-h-[850px] bg-[#29231f] p-12 xl:p-16 overflow-hidden">
+
+          <div className="absolute inset-0 opacity-20 pointer-events-none">
+            <div className="absolute -top-20 -right-20 w-96 h-96 border border-[#c9a789] rounded-full" />
+            <div className="absolute -top-10 -right-10 w-80 h-80 border border-[#c9a789] rounded-full" />
+            <div className="absolute -bottom-32 -left-20 w-96 h-96 border border-[#c9a789] rounded-full" />
+          </div>
+
+          <div className="relative z-10">
+            <div className="flex items-center gap-3">
+              <div className="w-11 h-11 border border-[#b99473] flex items-center justify-center">
+                <Sparkles size={21} className="text-[#c9a789]" />
               </div>
-              <input
-                id="username"
-                name="username"
-                type="text"
-                required
-                className="appearance-none rounded-xl relative block w-full px-3 py-4 pl-10 border border-border placeholder-muted-foreground text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary focus:z-10 sm:text-sm transition-all bg-background"
-                placeholder="Username"
-                value={formData.username}
-                onChange={handleInputChange}
-              />
-            </div>
-            
-            {/* Full Name Field */}
-            <div className="relative">
-              <label htmlFor="full_name" className="sr-only">Full Name</label>
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <User className="h-5 w-5 text-muted-foreground" />
+
+              <div>
+                <h2 className="font-serif text-xl text-white tracking-wide">
+                  Melake Mihiret
+                </h2>
+                <p className="text-[9px] uppercase tracking-[0.3em] text-[#c9a789]">
+                  {t('Cosmetics')}
+                </p>
               </div>
-              <input
-                id="full_name"
-                name="full_name"
-                type="text"
-                required
-                className="appearance-none rounded-xl relative block w-full px-3 py-4 pl-10 border border-border placeholder-muted-foreground text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary focus:z-10 sm:text-sm transition-all bg-background"
-                placeholder="Full Name"
-                value={formData.full_name}
-                onChange={handleInputChange}
-              />
-            </div>
-            
-            {/* Email Field */}
-            <div className="relative">
-              <label htmlFor="email" className="sr-only">Email address</label>
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Mail className="h-5 w-5 text-muted-foreground" />
-              </div>
-              <input
-                id="email"
-                name="email"
-                type="email"
-                autoComplete="email"
-                required
-                className="appearance-none rounded-xl relative block w-full px-3 py-4 pl-10 border border-border placeholder-muted-foreground text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary focus:z-10 sm:text-sm transition-all bg-background"
-                placeholder="Email address"
-                value={formData.email}
-                onChange={handleInputChange}
-              />
-            </div>
-            
-            {/* Phone Number Field with Ethiopian Code */}
-            <div className="relative">
-              <label htmlFor="phone_number" className="sr-only">Phone Number</label>
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Phone className="h-5 w-5 text-muted-foreground" />
-              </div>
-              <input
-                id="phone_number"
-                name="phone_number"
-                type="tel"
-                required
-                onFocus={handlePhoneFocus}
-                className="appearance-none rounded-xl relative block w-full px-3 py-4 pl-10 border border-border placeholder-muted-foreground text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary focus:z-10 sm:text-sm transition-all bg-background"
-                placeholder="+251 912 345 678"
-                value={formData.phone_number}
-                onChange={handleInputChange}
-              />
-            </div>
-            <p className="text-xs text-muted-foreground -mt-2 ml-2">
-                   e.g., +251912345678
-            </p>
-            
-            {/* Password Field */}
-            <div className="relative">
-              <label htmlFor="password" className="sr-only">Password</label>
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Lock className="h-5 w-5 text-muted-foreground" />
-              </div>
-              <input
-                id="password"
-                name="password"
-                type="password"
-                autoComplete="new-password"
-                required
-                className="appearance-none rounded-xl relative block w-full px-3 py-4 pl-10 border border-border placeholder-muted-foreground text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary focus:z-10 sm:text-sm transition-all bg-background"
-                placeholder="Password "
-                value={formData.password}
-                onChange={handleInputChange}
-              />
-            </div>
-            
-            {/* Confirm Password Field - ADD THIS */}
-            <div className="relative">
-              <label htmlFor="confirm_password" className="sr-only">Confirm Password</label>
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                <Lock className="h-5 w-5 text-muted-foreground" />
-              </div>
-              <input
-                id="confirm_password"
-                name="confirm_password"
-                type="password"
-                autoComplete="new-password"
-                required
-                className="appearance-none rounded-xl relative block w-full px-3 py-4 pl-10 border border-border placeholder-muted-foreground text-foreground focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary focus:z-10 sm:text-sm transition-all bg-background"
-                placeholder="Confirm Password"
-                value={formData.confirm_password}
-                onChange={handleInputChange}
-              />
             </div>
           </div>
 
-          <div>
+          <div className="relative z-10 max-w-md">
+            <span className="text-[10px] uppercase tracking-[0.35em] text-[#c9a789] font-semibold">
+              {t('Your beauty journey starts here')}
+            </span>
+
+            <h1 className="font-serif text-5xl xl:text-6xl text-white leading-[1.15] mt-6 mb-7">
+              {t('Create Your')}
+              <span className="block italic text-[#c9a789]">
+                {t('Beauty Story.')}
+              </span>
+            </h1>
+
+            <p className="text-stone-300 text-sm leading-8 max-w-sm">
+              {t('Join our community and discover carefully selected beauty and cosmetic essentials for your everyday routine.')}
+            </p>
+
+            <div className="mt-12 space-y-6">
+              {[
+                'A personalized shopping experience',
+                'Easy order tracking',
+                'A collection of beauty essentials',
+              ].map((item) => (
+                <div
+                  key={item}
+                  className="flex items-center gap-3"
+                >
+                  <CheckCircle2
+                    size={18}
+                    className="text-[#c9a789]"
+                  />
+                  <span className="text-sm text-stone-300">
+                    {t(item)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="relative z-10 flex items-center gap-3 text-stone-400 text-xs">
+            <ShieldCheck size={17} className="text-[#c9a789]" />
+            {t('Your information is handled securely')}
+          </div>
+        </div>
+
+        {/* Registration Form */}
+        <motion.div
+          initial={{ opacity: 0, x: 20 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.5 }}
+          className="flex flex-col justify-center px-6 py-12 sm:px-12 lg:px-12 xl:px-16"
+        >
+
+          {/* Mobile Brand */}
+          <div className="lg:hidden text-center mb-9">
+            <div className="w-12 h-12 mx-auto border border-[#d9c5b2] flex items-center justify-center mb-3">
+              <Sparkles size={22} className="text-[#a77b55]" />
+            </div>
+
+            <h2 className="font-serif text-xl text-[#29231f]">
+              Melake Mihiret
+            </h2>
+
+            <p className="text-[9px] uppercase tracking-[0.3em] text-[#a77b55] mt-1">
+              {t('Cosmetics')}
+            </p>
+          </div>
+
+          <div className="mb-8">
+            <div className="flex items-center gap-2 text-[#a77b55] mb-4">
+              <span className="w-7 h-px bg-[#a77b55]" />
+              <span className="text-[10px] uppercase tracking-[0.3em] font-semibold">
+                {t('Join our community')}
+              </span>
+            </div>
+
+            <h2 className="font-serif text-4xl sm:text-5xl text-[#29231f]">
+              {t('Create Account')}
+            </h2>
+
+            <p className="text-sm text-stone-500 mt-3 leading-6">
+              {t('Create your account and begin your beauty journey with us.')}
+            </p>
+          </div>
+
+          <form onSubmit={handleSubmit} className="space-y-5">
+
+            {/* Username */}
+            <div>
+              <label htmlFor="username" className={labelClass}>
+                {t('Username')}
+              </label>
+
+              <div className="relative">
+                <User
+                  size={18}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-[#a77b55]"
+                />
+
+                <input
+                  id="username"
+                  name="username"
+                  type="text"
+                  autoComplete="username"
+                  required
+                  placeholder={t('Choose a username')}
+                  value={formData.username}
+                  onChange={handleInputChange}
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            {/* Full Name */}
+            <div>
+              <label htmlFor="full_name" className={labelClass}>
+                {t('Full Name')}
+              </label>
+
+              <div className="relative">
+                <User
+                  size={18}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-[#a77b55]"
+                />
+
+                <input
+                  id="full_name"
+                  name="full_name"
+                  type="text"
+                  autoComplete="name"
+                  required
+                  placeholder={t('Enter your full name')}
+                  value={formData.full_name}
+                  onChange={handleInputChange}
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            {/* Email */}
+            <div>
+              <label htmlFor="email" className={labelClass}>
+                {t('Email Address')}
+              </label>
+
+              <div className="relative">
+                <Mail
+                  size={18}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-[#a77b55]"
+                />
+
+                <input
+                  id="email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  placeholder={t('Enter your email')}
+                  value={formData.email}
+                  onChange={handleInputChange}
+                  className={inputClass}
+                />
+              </div>
+            </div>
+
+            {/* Phone */}
+            <div>
+              <label htmlFor="phone_number" className={labelClass}>
+                {t('Phone Number')}
+              </label>
+
+              <div className="relative">
+                <Phone
+                  size={18}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-[#a77b55]"
+                />
+
+                <input
+                  id="phone_number"
+                  name="phone_number"
+                  type="tel"
+                  autoComplete="tel"
+                  inputMode="tel"
+                  required
+                  onFocus={handlePhoneFocus}
+                  placeholder="+251912345678"
+                  value={formData.phone_number}
+                  onChange={handleInputChange}
+                  className={inputClass}
+                />
+              </div>
+
+              <p className="text-[11px] text-stone-400 mt-2 ml-1">
+                {t('Ethiopian format: +251 followed by 9 digits')}
+              </p>
+            </div>
+
+            {/* Password */}
+            <div>
+              <label htmlFor="password" className={labelClass}>
+                {t('Password')}
+              </label>
+
+              <div className="relative">
+                <Lock
+                  size={18}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-[#a77b55]"
+                />
+
+                <input
+                  id="password"
+                  name="password"
+                  type={showPassword ? 'text' : 'password'}
+                  autoComplete="new-password"
+                  required
+                  placeholder={t('Create a password')}
+                  value={formData.password}
+                  onChange={handleInputChange}
+                  className={`${inputClass} pr-12`}
+                />
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShowPassword((visible) => !visible)
+                  }
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-stone-400 hover:text-[#a77b55] transition-colors"
+                  aria-label={
+                    t(showPassword ? 'Hide password' : 'Show password')
+                  }
+                >
+                  {showPassword ? (
+                    <EyeOff size={19} />
+                  ) : (
+                    <Eye size={19} />
+                  )}
+                </button>
+              </div>
+
+              <p className="text-[11px] text-stone-400 mt-2 ml-1">
+                {t('Use at least 8 characters.')}
+              </p>
+            </div>
+
+            {/* Confirm Password */}
+            <div>
+              <label
+                htmlFor="confirm_password"
+                className={labelClass}
+              >
+                {t('Confirm Password')}
+              </label>
+
+              <div className="relative">
+                <Lock
+                  size={18}
+                  className="absolute left-4 top-1/2 -translate-y-1/2 text-[#a77b55]"
+                />
+
+                <input
+                  id="confirm_password"
+                  name="confirm_password"
+                  type={
+                    showConfirmPassword ? 'text' : 'password'
+                  }
+                  autoComplete="new-password"
+                  required
+                  placeholder={t('Enter your password again')}
+                  value={formData.confirm_password}
+                  onChange={handleInputChange}
+                  className={`${inputClass} pr-12`}
+                />
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setShowConfirmPassword((visible) => !visible)
+                  }
+                  className="absolute right-4 top-1/2 -translate-y-1/2 text-stone-400 hover:text-[#a77b55] transition-colors"
+                  aria-label={
+                    showConfirmPassword
+                      ? t('Hide confirm password')
+                      : t('Show confirm password')
+                  }
+                >
+                  {showConfirmPassword ? (
+                    <EyeOff size={19} />
+                  ) : (
+                    <Eye size={19} />
+                  )}
+                </button>
+              </div>
+            </div>
+
+            {/* Submit */}
             <button
               type="submit"
               disabled={isLoading}
-              className="group relative w-full flex justify-center py-4 px-4 border border-transparent text-sm font-medium rounded-full text-primary-foreground bg-primary hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary transition-all shadow-lg hover:shadow-primary/25 disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full flex items-center justify-center gap-3 bg-[#29231f] text-white py-4 text-xs font-semibold uppercase tracking-[0.2em] hover:bg-[#a77b55] transition-all duration-300 disabled:opacity-60 disabled:cursor-not-allowed group"
             >
               {isLoading ? (
-                <span className="animate-spin rounded-full h-5 w-5 border-b-2 border-white"></span>
+                <>
+                  <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                  {t('Creating account...')}
+                </>
               ) : (
                 <>
-                  Create Account
-                  <span className="absolute right-4 inset-y-0 flex items-center pl-3">
-                    <ArrowRight className="h-5 w-5 text-primary-foreground/70 group-hover:text-primary-foreground transition-colors" aria-hidden="true" />
-                  </span>
+                  {t('Create Account')}
+                  <ArrowRight
+                    size={17}
+                    className="group-hover:translate-x-1 transition-transform"
+                  />
                 </>
               )}
             </button>
+          </form>
+
+          {/* Login Link */}
+          <div className="mt-8 pt-6 border-t border-[#eee7e0] text-center">
+            <p className="text-sm text-stone-500">
+              {t('Already have an account?')}{' '}
+              <Link
+                to="/login"
+                className="text-[#a77b55] font-semibold hover:text-[#806044] transition-colors"
+              >
+                {t('Sign in')}
+              </Link>
+            </p>
           </div>
-        </form>
-        
-        <div className="mt-6 text-center">
-          <p className="text-sm text-muted-foreground">
-            Already have an account?{' '}
-            <Link to="/login" className="font-medium text-primary hover:text-primary/80 transition-colors">
-              Sign in
-            </Link>
-          </p>
-        </div>
+
+          <div className="mt-7 flex items-center justify-center gap-2 text-stone-400">
+            <Lock size={12} />
+            <span className="text-[10px] tracking-wide">
+              {t('Secure registration')}
+            </span>
+          </div>
+        </motion.div>
       </div>
     </div>
   );

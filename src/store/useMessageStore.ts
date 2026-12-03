@@ -1,5 +1,5 @@
 import { create } from 'zustand';
-import { Message, Conversation } from '../types';
+import type { Message, Conversation } from '../types';
 import { apiClient } from '../api/client';
 
 interface MessageState {
@@ -14,8 +14,7 @@ interface MessageState {
   setCurrentConversation: (userId: number | null) => void;
 }
 
-// Get the admin user ID - you can set this in your backend or .env
-const ADMIN_USER_ID = 2;
+const SUPPORT_CONVERSATION_ID = -1;
 
 export const useMessageStore = create<MessageState>((set, get) => ({
   messages: [],
@@ -32,24 +31,31 @@ export const useMessageStore = create<MessageState>((set, get) => ({
       const currentUserStr = localStorage.getItem('user');
       const currentUser = currentUserStr ? JSON.parse(currentUserStr) : null;
       const isAdmin = currentUser?.is_staff === true;
-      
+
       const conversationMap = new Map<number, Conversation>();
-      
+
       allMessages.forEach((msg: Message) => {
-        const otherUserId = msg.sender === currentUser?.id ? msg.receiver : msg.sender;
-        
-        if (!isAdmin && otherUserId !== ADMIN_USER_ID) {
-          return;
-        }
-        
+        const otherUserId = isAdmin
+          ? msg.sender_is_staff ? msg.receiver : msg.sender
+          : SUPPORT_CONVERSATION_ID;
+        const username = isAdmin
+          ? msg.sender_is_staff ? msg.receiver_name : msg.sender_name
+          : 'Customer support';
+        const fullName = isAdmin
+          ? msg.sender_is_staff ? msg.receiver_full_name : msg.sender_full_name
+          : 'Melake Mihiret Support';
+        const unread = isAdmin
+          ? !msg.is_read && msg.receiver_is_staff
+          : !msg.is_read && msg.receiver === currentUser?.id;
+
         if (!conversationMap.has(otherUserId)) {
           conversationMap.set(otherUserId, {
             user_id: otherUserId,
-            username: msg.sender_name || `User ${otherUserId}`,
-            full_name: msg.sender_name || `User ${otherUserId}`,
+            username: username || `User ${otherUserId}`,
+            full_name: fullName || username || `User ${otherUserId}`,
             last_message: msg.message,
             last_message_time: msg.created_at,
-            unread_count: !msg.is_read && msg.receiver === currentUser?.id ? 1 : 0,
+            unread_count: unread ? 1 : 0,
           });
         } else {
           const existing = conversationMap.get(otherUserId)!;
@@ -57,7 +63,7 @@ export const useMessageStore = create<MessageState>((set, get) => ({
             existing.last_message = msg.message;
             existing.last_message_time = msg.created_at;
           }
-          if (!msg.is_read && msg.receiver === currentUser?.id) {
+          if (unread) {
             existing.unread_count++;
           }
         }
@@ -77,19 +83,12 @@ export const useMessageStore = create<MessageState>((set, get) => ({
   fetchMessages: async (userId: number) => {
     set({ isLoading: true, currentConversation: userId });
     try {
-      const response = await apiClient.get('messages/');
-      const allMessages = response.data?.results || response.data || [];
-      
-      const currentUserStr = localStorage.getItem('user');
-      const currentUser = currentUserStr ? JSON.parse(currentUserStr) : null;
-      
-      const filteredMessages = allMessages.filter(
-        (msg: Message) =>
-          (msg.sender === currentUser?.id && msg.receiver === userId) ||
-          (msg.sender === userId && msg.receiver === currentUser?.id)
+      const response = await apiClient.get(
+        `messages/?conversation_with=${encodeURIComponent(userId)}`
       );
-      
-      set({ messages: filteredMessages.sort((a, b) => 
+      const allMessages = response.data?.results || response.data || [];
+
+      set({ messages: allMessages.sort((a: Message, b: Message) =>
         new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
       ), isLoading: false });
     } catch (error) {
@@ -98,18 +97,13 @@ export const useMessageStore = create<MessageState>((set, get) => ({
     }
   },
 
-  // ========== FIXED: Allow sending without receiver ==========
   sendMessage: async (receiverId: number | undefined, message: string) => {
     try {
-      // Create payload - only add receiver if provided
-      const payload: any = { message };
-      if (receiverId) {
+      const payload: { message: string; receiver?: number } = { message };
+      if (receiverId && receiverId > 0) {
         payload.receiver = receiverId;
       }
-      // If no receiverId, send without receiver (goes to all admins)
-      
-      console.log('Sending payload:', payload);
-      
+
       const response = await apiClient.post('messages/', payload);
       
       const newMessage = response.data;
@@ -117,10 +111,8 @@ export const useMessageStore = create<MessageState>((set, get) => ({
         messages: [...state.messages, newMessage],
       }));
       
-      // Refresh conversations
       await get().fetchConversations();
-      
-      // Refresh messages if we have a current conversation
+
       if (receiverId) {
         await get().fetchMessages(receiverId);
       }
@@ -129,7 +121,6 @@ export const useMessageStore = create<MessageState>((set, get) => ({
       throw error;
     }
   },
-  // ========== END FIX ==========
 
   markAsRead: async (messageId: number) => {
     try {
@@ -139,6 +130,7 @@ export const useMessageStore = create<MessageState>((set, get) => ({
           msg.message_id === messageId ? { ...msg, is_read: true } : msg
         ),
       }));
+      await get().fetchConversations();
     } catch (error) {
       console.error('Error marking message as read:', error);
     }

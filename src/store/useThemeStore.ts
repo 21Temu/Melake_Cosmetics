@@ -6,9 +6,17 @@ interface ThemeState {
   setTheme: (isDark: boolean) => void;
 }
 
+function getInitialIsDark() {
+  const savedTheme = localStorage.getItem('theme');
+  const isDark = savedTheme
+    ? savedTheme === 'dark'
+    : window.matchMedia('(prefers-color-scheme: dark)').matches;
+  document.documentElement.classList.toggle('dark', isDark);
+  return isDark;
+}
+
 export const useThemeStore = create<ThemeState>((set) => ({
-  isDark: localStorage.getItem('theme') === 'dark' || 
-          (!('theme' in localStorage) && window.matchMedia('(prefers-color-scheme: dark)').matches),
+  isDark: getInitialIsDark(),
   toggleTheme: () => set((state) => {
     const newTheme = !state.isDark;
     if (newTheme) {

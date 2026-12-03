@@ -1,6 +1,9 @@
 import axios from 'axios';
 
-const API_URL = import.meta.env.VITE_API_URL || 'https://melakeshop.onrender.com/api/';
+const DEFAULT_API_URL = import.meta.env.DEV
+  ? 'http://127.0.0.1:8000/api/'
+  : 'https://melakeshop.onrender.com/api/';
+const API_URL = import.meta.env.VITE_API_URL || DEFAULT_API_URL;
 
 export const apiClient = axios.create({
   baseURL: API_URL,
@@ -9,60 +12,34 @@ export const apiClient = axios.create({
   },
 });
 
-// Request interceptor to add token
 apiClient.interceptors.request.use(
   (config) => {
-    // Try to get token from localStorage
     const token = localStorage.getItem('token');
-    
-    console.log('=== API Request Debug ===');
-    console.log('URL:', config.method?.toUpperCase(), config.url);
-    console.log('Token found in localStorage:', token ? 'Yes' : 'No');
-    
+
     if (token) {
-      console.log('Token value:', token.substring(0, 20) + '...');
-      // For Django REST Framework Token Authentication
-      // The format MUST be: "Token <token>"
       config.headers.Authorization = `Token ${token}`;
-      console.log('Authorization header set:', `Token ${token.substring(0, 20)}...`);
-    } else {
-      console.log('No token found in localStorage');
     }
-    
-    console.log('Final headers:', JSON.stringify(config.headers, null, 2));
-    console.log('========================');
-    
+
     return config;
   },
   (error) => {
-    console.error('API Request Error:', error);
+    console.error('Unable to prepare API request:', error.message);
     return Promise.reject(error);
   }
 );
 
-// Response interceptor for error handling
 apiClient.interceptors.response.use(
-  (response) => {
-    console.log('=== API Response ===');
-    console.log('Status:', response.status);
-    console.log('URL:', response.config.url);
-    console.log('===================');
-    return response;
-  },
+  (response) => response,
   async (error) => {
-    console.error('=== API Error ===');
-    console.error('Status:', error.response?.status);
-    console.error('URL:', error.response?.config?.url);
-    console.error('Response data:', error.response?.data);
-    console.error('Request headers:', error.response?.config?.headers);
-    console.error('================');
+    const status = error.response?.status;
+    const method = error.config?.method?.toUpperCase() || 'REQUEST';
+    const url = error.config?.url || '';
+    console.error(`API request failed${status ? ` (${status})` : ''}: ${method} ${url}`);
     
-    if (error.response?.status === 401 || error.response?.status === 403) {
-      console.log('Authentication failed. Clearing token...');
+    if (status === 401 || status === 403) {
       localStorage.removeItem('token');
       localStorage.removeItem('user');
       
-      // Redirect to login if not already there
       if (window.location.pathname !== '/login') {
         window.location.href = '/login';
       }

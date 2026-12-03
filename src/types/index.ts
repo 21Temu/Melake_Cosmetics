@@ -1,9 +1,13 @@
 export interface User {
   id: number;
+  username?: string;
   email: string;
   full_name: string;
   phone: string;
+  phone_number?: string;
+  address?: string;
   is_staff: boolean;
+  is_superuser?: boolean;
 }
 
 export interface Category {
@@ -58,4 +62,29 @@ export interface Order {
   bank?: Bank;
   payment_proof?: string;
   created_at: string;
+}
+
+export interface Message {
+  id?: number;
+  message_id: number;
+  sender: number;
+  receiver: number;
+  message: string;
+  is_read: boolean;
+  created_at: string;
+  sender_name: string;
+  receiver_name: string;
+  sender_full_name: string;
+  receiver_full_name: string;
+  sender_is_staff: boolean;
+  receiver_is_staff: boolean;
+}
+
+export interface Conversation {
+  user_id: number;
+  username: string;
+  full_name: string;
+  last_message: string;
+  last_message_time: string;
+  unread_count: number;
 }

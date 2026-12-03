@@ -139,6 +139,104 @@
       transform: translateY(0);
     }
   }
+
+  @layer utilities {
+    html.dark {
+      color-scheme: dark;
+    }
+
+    html.dark body {
+      background-color: #0f1218;
+    }
+
+    html.dark :is(
+      [class~="bg-white"],
+      [class~="bg-white/90"],
+      [class~="bg-white/80"],
+      [class~="bg-white/50"],
+      [class~="bg-slate-50"],
+      [class~="bg-slate-100"],
+      [class~="bg-gray-50"],
+      [class~="bg-stone-50"],
+      [class~="bg-[#faf9f7]"],
+      [class~="bg-[#fdfcfb]"],
+      [class~="bg-[#fdfbf9]"],
+      [class~="bg-[#faf7f3]"],
+      [class~="bg-[#faf6f1]"],
+      [class~="bg-[#f7f8fb]"],
+      [class~="bg-[#fbfaf9]"],
+      [class~="bg-[#f8f3ee]"],
+      [class~="bg-[#f8f5f1]"],
+      [class~="bg-[#f7f1eb]"],
+      [class~="bg-[#f6f1ec]"],
+      [class~="bg-[#f4ece4]"],
+      [class~="bg-[#fdfbf9]"],
+      [class~="bg-[#f7eff0]"],
+      [class~="bg-[#f5eee7]"],
+      [class~="bg-[#f3e9df]"],
+      [class~="bg-[#eee7df]"],
+      [class~="bg-[#eee9e3]"],
+      [class~="bg-[#f2e8de]"]
+    ) {
+      background-color: #1b2029 !important;
+    }
+
+    html.dark :is(
+      [class~="text-slate-900"],
+      [class~="text-slate-800"],
+      [class~="text-slate-700"],
+      [class~="text-gray-900"],
+      [class~="text-gray-800"],
+      [class~="text-stone-900"],
+      [class~="text-stone-800"],
+      [class~="text-[#29231f]"],
+      [class~="text-[#302820]"],
+      [class~="text-[#342b24]"],
+      [class~="text-[#39312b]"],
+      [class~="text-[#443a32]"],
+      [class~="text-[#51463d]"]
+    ) {
+      color: #e5e7eb !important;
+    }
+
+    html.dark :is(
+      [class~="text-slate-500"],
+      [class~="text-slate-400"],
+      [class~="text-gray-500"],
+      [class~="text-[#93877e]"],
+      [class~="text-[#968a80]"],
+      [class~="text-[#9a8e84]"],
+      [class~="text-[#a0958a]"],
+      [class~="text-[#a99e94]"],
+      [class~="text-[#91857b]"],
+      [class~="text-[#81756b]"]
+    ) {
+      color: #a1a1aa !important;
+    }
+
+    html.dark :is(
+      [class~="border-slate-100"],
+      [class~="border-slate-200"],
+      [class~="border-gray-100"],
+      [class~="border-gray-200"],
+      [class~="border-[#eee7df]"],
+      [class~="border-[#eee8e1]"],
+      [class~="border-[#eee8e2]"],
+      [class~="border-[#f0ebe5]"],
+      [class~="border-[#f4f0ec]"],
+      [class~="border-[#e9dfd4]"]
+    ) {
+      border-color: #343b47 !important;
+    }
+
+    html.dark :is(
+      [class~="hover:bg-slate-50"],
+      [class~="hover:bg-[#faf7f3]"],
+      [class~="hover:bg-[#f6f1ec]"]
+    ):hover {
+      background-color: #252b36 !important;
+    }
+  }
   
   /* Typing indicator animation */
   .typing-dot {
