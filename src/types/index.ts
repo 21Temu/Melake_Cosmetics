@@ -65,7 +65,8 @@ export interface Order {
   total_amount: number;
   status: 'PENDING' | 'PROCESSING' | 'SHIPPED' | 'DELIVERED' | 'CANCELLED';
   shipping_address: string;
-  payment_method: 'OFFLINE' | 'ONLINE';
+  payment_method: 'bank_transfer' | 'chapa' | '';
+  bank_name?: string;
   bank?: Bank;
   payment_proof?: string;
   created_at: string;

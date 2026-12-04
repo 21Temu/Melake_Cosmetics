@@ -307,6 +307,11 @@ export default function Checkout() {
       return;
     }
 
+    if (!selectedBank) {
+      toast.error(t('Please select a valid bank.'));
+      return;
+    }
+
     if (!paymentProof) {
       toast.error(t('Please upload your payment receipt.'));
       return;
@@ -333,6 +338,8 @@ export default function Checkout() {
         paymentFormData.append('quantity', item.quantity.toString());
         paymentFormData.append('address', formData.shippingAddress);
         paymentFormData.append('phone_number', formData.phone);
+        paymentFormData.append('payment_method', 'bank_transfer');
+        paymentFormData.append('bank_id', selectedBank.id.toString());
         paymentFormData.append('payment_image', paymentProof);
 
         const paymentResponse = await apiClient.post(

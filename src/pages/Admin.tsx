@@ -56,6 +56,9 @@ interface AdminOrder {
   user?: number;
   product?: number;
   payment?: number | null;
+  payment_method?: 'bank_transfer' | 'chapa' | '';
+  bank_name?: string;
+  payment_display_image?: string;
   name?: string;
   phone_number?: string;
   address?: string;
@@ -902,8 +905,8 @@ export default function Admin() {
                 <Panel>
                   {tableError ? <ErrorState message={tableError} onRetry={() => void loadTable()} /> : tableLoading ? <LoadingState /> : (
                     <div className="overflow-x-auto">
-                      <table className="w-full min-w-[780px] text-left">
-                        <TableHead columns={['Order', 'Customer / product', 'Date', 'Amount', 'Payment proof', 'Status / cancellation', 'Update']} />
+                      <table className="w-full min-w-[900px] text-left">
+                        <TableHead columns={['Order', 'Customer / product', 'Date', 'Amount', 'Payment method', 'Payment proof', 'Status / cancellation', 'Update']} />
                         <tbody className="divide-y divide-slate-100">
                           {filteredOrders.map((order) => (
                             <tr
@@ -931,8 +934,22 @@ export default function Admin() {
                               </td>
                               <td className="px-5 py-4 text-xs text-slate-500">{formatDate(order.created_at)}</td>
                               <td className="px-5 py-4 text-xs font-semibold text-slate-800">{formatMoney(order.amount)}</td>
+                              <td className="px-5 py-4 text-xs text-slate-600">
+                                <span className="font-medium">
+                                  {order.payment_method === 'chapa'
+                                    ? t('Chapa')
+                                    : order.payment_method === 'bank_transfer'
+                                      ? t('Bank transfer')
+                                      : t('Not recorded')}
+                                </span>
+                                {order.payment_method === 'bank_transfer' && order.bank_name && (
+                                  <span className="mt-1 block text-[11px] text-slate-400">{order.bank_name}</span>
+                                )}
+                              </td>
                               <td className="px-5 py-4">
-                                {order.payment_image ? (
+                                {order.payment_method === 'chapa' ? (
+                                  <span className="text-[11px] font-semibold text-[#7b4b55]">{t('Chapa confirmation')}</span>
+                                ) : order.payment_image ? (
                                   <span className="text-[11px] font-semibold text-[#7b4b55]">{t('View proof')}</span>
                                 ) : <span className="text-[11px] text-slate-400">{t('Not provided')}</span>}
                               </td>
@@ -1362,7 +1379,9 @@ function OrderDetailsModal({
   onClose: () => void;
 }) {
   const productImage = order.product_image ? getMediaUrl(order.product_image) : '';
-  const paymentImage = order.payment_image ? getMediaUrl(order.payment_image) : '';
+  const paymentImage = order.payment_display_image
+    ? getMediaUrl(order.payment_display_image)
+    : order.payment_image ? getMediaUrl(order.payment_image) : '';
 
   return (
     <Modal title={`Order #${order.order_number}`} onClose={onClose}>
@@ -1417,10 +1436,25 @@ function OrderDetailsModal({
 
         <DetailSection title="Payment">
           <DetailRow label="Payment record ID" value={order.payment ?? t('No linked payment record')} />
+          <DetailRow
+            label={t('Payment method')}
+            value={
+              order.payment_method === 'chapa'
+                ? t('Chapa')
+                : order.payment_method === 'bank_transfer'
+                  ? t('Bank transfer')
+                  : t('Not recorded')
+            }
+          />
+          {order.payment_method === 'bank_transfer' && order.bank_name && (
+            <DetailRow label={t('Bank name')} value={order.bank_name} />
+          )}
           {paymentImage ? (
             <a href={paymentImage} target="_blank" rel="noreferrer" className="mt-3 block">
-              <img src={paymentImage} alt="Customer payment proof" className="max-h-56 w-full rounded-xl border border-slate-200 bg-slate-50 object-contain" />
-              <span className="mt-2 inline-block text-[11px] font-semibold text-[#7b4b55] hover:underline">{t('Open payment proof')}</span>
+              <img src={paymentImage} alt={order.payment_method === 'chapa' ? 'Chapa payment confirmation' : 'Customer payment proof'} className="max-h-56 w-full rounded-xl border border-slate-200 bg-slate-50 object-contain" />
+              <span className="mt-2 inline-block text-[11px] font-semibold text-[#7b4b55] hover:underline">
+                {order.payment_method === 'chapa' ? t('Chapa confirmation') : t('Open payment proof')}
+              </span>
             </a>
           ) : <p className="mt-2 text-[11px] text-slate-400">{t('No payment proof was attached.')}</p>}
         </DetailSection>
