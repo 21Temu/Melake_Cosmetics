@@ -2,7 +2,7 @@ import axios from 'axios';
 
 const DEFAULT_API_URL = import.meta.env.DEV
   ? 'http://127.0.0.1:8000/api/'
-  : 'https://melakeshop.onrender.com/api/';
+  : 'https://melake-shop.onrender.com/api/';
 const API_URL = import.meta.env.VITE_API_URL || DEFAULT_API_URL;
 
 export const apiClient = axios.create({
